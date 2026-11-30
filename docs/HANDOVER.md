@@ -34,6 +34,7 @@ The full technical detail is in **[PRODUCTION.md](../PRODUCTION.md)** (section 1
 6. [Making a change](#6-making-a-change)
 7. [Deploying to the live server](#7-deploying-to-the-live-server)
 8. [Rolling back](#8-rolling-back)
+   - [8a. Stopping and starting the app](#8a-stopping-and-starting-the-app)
 9. [Database changes](#9-database-changes)
 10. [Server settings (.env)](#10-server-settings-env)
 11. [Users and passwords](#11-users-and-passwords)
@@ -116,6 +117,8 @@ Call IT straight away if:
 Tell IT: what you saw (a photo of the screen helps), when it started, and who is affected. **Never send passwords** in the message.
 
 Not an emergency, the user can fix it: "Invalid email or password" (check the spelling of the email; after 5 wrong tries wait 15 minutes; a coordinator can reset the password in **Team & Allotment**).
+
+**Taking the app offline:** only IT stops or starts the app (Part B, section 8a). If it must be taken offline (for example a suspected break-in, or server maintenance), ask IT; stopping it deletes no data.
 
 ## A7. Contacts
 
@@ -341,6 +344,39 @@ If something is wrong after an update:
 2. Check `/api/client-config` shows the old `release`.
 3. Only if the bad update **changed the database** (it added a migration) and data looks wrong: restore the backup you took before updating (section 13).
 4. Fix the problem on a branch, then release again through `main`.
+
+---
+
+## 8a. Stopping and starting the app
+
+**When to stop it:** before restoring a backup, when an install fails with `EPERM` (locked files), when you suspect a break-in, or during server maintenance. Stopping it deletes no data. While it is stopped, users see an error page and the nightly backup does not run.
+
+**Option 1: stop only the app (normal way)**
+
+- **Stop:** Plesk → _projects.encalmhospitality.com_ → **Node.js** → **Disable Node.js**.
+- **Start:** **Enable Node.js** → **Restart App**, then check `/api/system/ready` shows `{"status":"ready"}`.
+
+**Option 2: take the whole site offline (emergencies, e.g. a suspected break-in).** In PowerShell **as Administrator** on the server:
+
+```powershell
+Import-Module WebAdministration
+Stop-WebAppPool -Name 'projects.encalmhospitality.com(domain)(4.0)(pool)'
+Stop-Website   -Name 'projects.encalmhospitality.com'
+```
+
+Start it again:
+
+```powershell
+Import-Module WebAdministration
+Start-Website   -Name 'projects.encalmhospitality.com'
+Start-WebAppPool -Name 'projects.encalmhospitality.com(domain)(4.0)(pool)'
+```
+
+Then check `/api/system/ready`. This affects only this site; the other sites on the server (dashboard, tracker, Employee Hub) keep running. Check the names first with `Get-Website` and `Get-ChildItem IIS:\AppPools` if the commands say a site or pool is not found.
+
+**Restart without stopping** (after changing `.env`, or when a new release still behaves like the old one): Plesk → Node.js → **Restart App**, or touch `web.config` (section 7).
+
+**Never** stop the whole IIS service (`iisreset`, or stopping W3SVC/WAS): that takes down every site on the server.
 
 ---
 
